@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken"
+import { randomUUID } from "crypto";
 
 const generateAccessToken = (userId) => {
     return jwt.sign(
@@ -9,12 +10,16 @@ const generateAccessToken = (userId) => {
 
 };
 
+
 const generateRefreshToken = (userId) => {
     return jwt.sign(
-        { id: userId },
+        {
+            id: userId,
+            jti: randomUUID()
+        },
         process.env.JWT_REFRESH_SECRET,
         { expiresIn: "7d" }
-    )
+    );
 };
 
 export {generateAccessToken,generateRefreshToken}
