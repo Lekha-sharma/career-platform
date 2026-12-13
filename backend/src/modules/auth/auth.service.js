@@ -4,7 +4,7 @@ import {   findUserByEmail,
      } from "./auth.repo.js";
 import {generateAccessToken,generateRefreshToken} from "../../utils/token.js"
 import bcrypt from "bcrypt"
-import { createHash } from "crypto";
+import { createHash, randomUUID } from "crypto";
 
 const createUserService = async (email, username, password) => {
 
@@ -42,11 +42,14 @@ const isPasswordCorrect = await bcrypt.compare(password, existingUser.passwordHa
     throw new Error("Invalid email or password")
     }
 
-    const accesstoken = generateAccessToken(existingUser.id)
-    const refreshtoken = generateRefreshToken(existingUser.id)
-
+    const accessToken = generateAccessToken(existingUser.id)
+    const refreshToken = generateRefreshToken(existingUser.id)
+    const familyId = randomUUID();
     await saveRefreshTokenService(
-        existingUser.id,refreshtoken
+        existingUser.id,
+        refreshToken,
+                familyId
+
     )
     return {
         user: {
@@ -54,12 +57,12 @@ const isPasswordCorrect = await bcrypt.compare(password, existingUser.passwordHa
             username: existingUser.username,
             email: existingUser.email
         },
-        accesstoken,
-        refreshtoken
+        accessToken,
+        refreshToken
     }
 }
 
-const saveRefreshTokenService = async (userId, refreshtoken) => {
+const saveRefreshTokenService = async (userId, refreshtoken, familyId) => {
    
     const tokenHash = createHash("sha256")
         .update(refreshtoken)
@@ -70,7 +73,9 @@ const saveRefreshTokenService = async (userId, refreshtoken) => {
     )
 
     const savedToken = await createRefreshToken(
-       { userId,
+        {
+            userId,
+           familyId,
         tokenHash,
         expiresAt}
     )

@@ -34,6 +34,9 @@ export const refreshTokens = pgTable("refresh_tokens", {
         .notNull()
         .references(() => users.id, { onDelete: "cascade" }),
 
+familyId: uuid("family_id")
+        .notNull(),
+        
     tokenHash: varchar("token_hash", { length: 255 })
         .notNull()
         .unique(),
