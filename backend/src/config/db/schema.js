@@ -1,4 +1,11 @@
-import { pgTable, serial, varchar, timestamp , integer} from "drizzle-orm/pg-core";
+import {
+    pgTable,
+    serial,
+    varchar,
+    timestamp,
+    integer,
+    uuid
+} from "drizzle-orm/pg-core";
 
 export const users = pgTable("users", {
     id: serial("id")

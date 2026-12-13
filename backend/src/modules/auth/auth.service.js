@@ -4,13 +4,14 @@ import {   findUserByEmail,
      } from "./auth.repo.js";
 import {generateAccessToken,generateRefreshToken} from "../../utils/token.js"
 import bcrypt from "bcrypt"
+import { createHash } from "crypto";
 
 const createUserService = async (email, username, password) => {
 
     const finduser = await findUserByEmail(email)
     
     if (finduser) {
-    throw new error("email already exists")
+    throw new Error("email already exists")
     }
 
     const hashedPassword = await bcrypt.hash(password, 10)
@@ -69,9 +70,9 @@ const saveRefreshTokenService = async (userId, refreshtoken) => {
     )
 
     const savedToken = await createRefreshToken(
-        userId,
+       { userId,
         tokenHash,
-        expiresAt
+        expiresAt}
     )
 
     return savedToken;
