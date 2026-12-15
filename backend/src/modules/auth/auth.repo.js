@@ -1,6 +1,12 @@
     import {db} from "../../config/db.js"
     import { users, refreshTokens } from "../../config/db/schema.js"
-    import {eq,and , isNull } from "drizzle-orm"
+import {
+    eq,
+    and,
+    isNull,
+    gt,
+    sql
+} from "drizzle-orm"
 
     // creating user for registration 
     const createUser = async (userData) => {
@@ -55,8 +61,7 @@
     }
 
     // find revoked refresh token 
-        const findActiveRefreshTokenByHash
-         = async (tokenHash) => {
+const findActiveRefreshTokenByHash  = async (tokenHash) => {
             const query = await db.select()
                 .from(refreshTokens)
                 .where(
@@ -72,6 +77,91 @@
             return query[0]
     }
 
+// reusing the used token or issuing a refreshed token 
+
+const rotateRefreshToken = async (tokenHash, newTokenData) => {
+    return db.transaction(async (tx) => {
+        const now = new Date();
+
+        // 1. Find the token to identify its family.
+        const [initialToken] = await tx.select()
+            .from(refreshTokens)
+            .where(eq(refreshTokens.tokenHash, tokenHash))
+            .limit(1);
+
+        if (!initialToken) {
+            return { status: "not_found" };
+        }
+
+        // 2. Serialize refresh operations within this token family.
+        await tx.execute(
+            sql`SELECT pg_advisory_xact_lock(
+                hashtextextended(${initialToken.familyId}::text, 0)
+            )`
+        );
+
+        // 3. Lock and re-read the token after acquiring the family lock.
+        const [currentToken] = await tx.select()
+            .from(refreshTokens)
+            .where(eq(refreshTokens.tokenHash, tokenHash))
+            .limit(1)
+            .for("update");
+
+        if (!currentToken) {
+            return { status: "not_found" };
+        }
+
+        // 4. Detect reuse of a previously revoked token.
+        if (currentToken.revokedAt) {
+            await tx.update(refreshTokens)
+                .set({ revokedAt: now })
+                .where(
+                    and(
+                        eq(refreshTokens.familyId, currentToken.familyId),
+                        isNull(refreshTokens.revokedAt)
+                    )
+                );
+
+            return { status: "reuse_detected" };
+        }
+
+        // 5. Reject expired tokens.
+        if (currentToken.expiresAt <= now) {
+            return { status: "expired" };
+        }
+
+        // 6. Revoke the existing token.
+        const [revokedToken] = await tx.update(refreshTokens)
+            .set({ revokedAt: now })
+            .where(
+                and(
+                    eq(refreshTokens.tokenHash, tokenHash),
+                    isNull(refreshTokens.revokedAt),
+                    gt(refreshTokens.expiresAt, now)
+                )
+            )
+            .returning();
+
+        if (!revokedToken) {
+            return { status: "invalid" };
+        }
+
+        // 7. Insert its replacement within the same transaction.
+        const [replacementToken] = await tx.insert(refreshTokens)
+            .values({
+                ...newTokenData,
+                userId: currentToken.userId,
+                familyId: currentToken.familyId
+            })
+            .returning();
+
+        return {
+            status: "rotated",
+            replacementToken
+        };
+    });
+};
+
 
     export {
         findUserByEmail,
@@ -79,6 +169,7 @@
         createRefreshToken,
         findRefreshTokenByHash,
         revokeRefreshToken,
-        findActiveRefreshTokenByHash
+    findActiveRefreshTokenByHash,
+        rotateRefreshToken
         
     }
