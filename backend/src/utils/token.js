@@ -11,6 +11,16 @@ const generateAccessToken = (userId) => {
 };
 
 
+// const generateRefreshToken = (userId) => {
+//     return jwt.sign(
+//         {
+//             id: userId,
+//             jti: randomUUID()
+//         },
+//         process.env.JWT_REFRESH_SECRET,
+//         { expiresIn: "7d" }
+//     );
+// };
 const generateRefreshToken = (userId) => {
     return jwt.sign(
         {
@@ -18,8 +28,27 @@ const generateRefreshToken = (userId) => {
             jti: randomUUID()
         },
         process.env.JWT_REFRESH_SECRET,
-        { expiresIn: "7d" }
+        {
+            expiresIn: "7d",
+            algorithm: "HS256"
+        }
     );
 };
 
-export {generateAccessToken,generateRefreshToken}
+const verifyRefreshToken = (token, options = {}) => {
+    return jwt.verify(
+        token,
+        process.env.JWT_REFRESH_SECRET,
+        {
+            algorithms: ["HS256"],
+            ignoreExpiration: options.ignoreExpiration ?? false
+        }
+    );
+};
+
+
+export {
+    generateAccessToken
+    , generateRefreshToken
+    , verifyRefreshToken
+}

@@ -8,6 +8,14 @@ import {
     sql
 } from "drizzle-orm"
 
+const lockTokenFamily = async (tx,familyId) => {
+    await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(
+            hashtextextended(${familyId}::text, 0)
+        )`
+    )
+}
+
     // creating user for registration 
     const createUser = async (userData) => {
         const query = await db.insert(users)
@@ -94,11 +102,7 @@ const rotateRefreshToken = async (tokenHash, newTokenData) => {
         }
 
         // 2. Serialize refresh operations within this token family.
-        await tx.execute(
-            sql`SELECT pg_advisory_xact_lock(
-                hashtextextended(${initialToken.familyId}::text, 0)
-            )`
-        );
+        await lockTokenFamily(tx, initialToken.familyId);
 
         // 3. Lock and re-read the token after acquiring the family lock.
         const [currentToken] = await tx.select()
@@ -163,6 +167,39 @@ const rotateRefreshToken = async (tokenHash, newTokenData) => {
 };
 
 
+const logoutRefreshToken = async (tokenHash) => {
+    return db.transaction(async (tx) => {
+        const [existingToken] = await tx.select()
+            .from(refreshTokens)
+            .where(
+                eq(refreshTokens.tokenHash, tokenHash))
+        .limit(1)
+        
+        if (!existingToken) {
+            return {status: "not_found"}
+        }
+     
+        await lockTokenFamily(tx, existingToken.familyId)
+        
+        const revokedTokens = await tx.update(refreshTokens)
+            .set({ revokedAt: new Date() })
+            .where(
+                and(
+                    eq(refreshTokens.familyId, existingToken.familyId)
+                    , isNull(refreshTokens.revokedAt)
+                )
+            )
+            .returning();
+        return {
+            status: "logged-out",
+            revokedCount: revokedTokens.length
+        }
+
+    })
+}
+
+
+
     export {
         findUserByEmail,
         createUser,
@@ -170,6 +207,8 @@ const rotateRefreshToken = async (tokenHash, newTokenData) => {
         findRefreshTokenByHash,
         revokeRefreshToken,
     findActiveRefreshTokenByHash,
-        rotateRefreshToken
+    rotateRefreshToken,
+    lockTokenFamily,
+    logoutRefreshToken
         
     }

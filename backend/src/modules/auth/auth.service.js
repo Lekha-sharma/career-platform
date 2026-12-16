@@ -1,7 +1,8 @@
 import {   findUserByEmail,
     createUser,
     createRefreshToken,
-     } from "./auth.repo.js";
+    logoutRefreshToken,
+} from "./auth.repo.js";
 import {generateAccessToken,generateRefreshToken} from "../../utils/token.js"
 import bcrypt from "bcrypt"
 import { createHash, randomUUID } from "crypto";
@@ -83,9 +84,19 @@ const saveRefreshTokenService = async (userId, refreshtoken, familyId) => {
     return savedToken;
 }
 
+const logoutUserService = async (refreshToken) => {
+    const tokenHash = createHash("sha256")
+        .update(refreshToken)
+    .digest("hex")
+    
+    const logout = await logoutRefreshToken(tokenHash);
+    return logout;
+}
+
 export {
     createUserService,
     loginUserService,
-    saveRefreshTokenService
+    saveRefreshTokenService,
+    logoutUserService
 }
 
