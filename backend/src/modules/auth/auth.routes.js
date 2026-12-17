@@ -16,4 +16,4 @@ authRouter.post("/logout", logoutUserController)
 
 authRouter.post("/refresh", refreshUserController);
 
-export default authRouter 
+export default authRouter   

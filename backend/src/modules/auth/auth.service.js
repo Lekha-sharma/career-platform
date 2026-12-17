@@ -106,17 +106,20 @@ const logoutUserService = async (refreshToken) => {
 
 
 const refreshUserService = async (refreshToken) => {
+
     const decodedToken = verifyRefreshToken(refreshToken)
-    if (!Number.decodedToken.id ||
+        console.log("2. JWT verified:", decodedToken.id);
+
+    if (!Number.isInteger(decodedToken.id) ||
         decodedToken.id <= 0 ||
-        typeof decodedToken.jti == "string"
+        typeof decodedToken.jti != "string"
     ) {
         return {status: "Invalid"}
     }
-
     const tokenHash = createHash("sha256")
         .update(refreshToken)
         .digest("hex")
+    console.log("Incoming token hash:", tokenHash);
     
     const newRefreshToken = generateRefreshToken(decodedToken.id)
 
@@ -129,7 +132,7 @@ const refreshUserService = async (refreshToken) => {
     )
 
     const result = await rotateRefreshToken(tokenHash, {
-        newToken: newTokenHash,
+        tokenHash: newTokenHash,
         expiresAt: expiresAt
     })
 

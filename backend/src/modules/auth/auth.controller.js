@@ -62,7 +62,7 @@ const loginController = async (req, res) =>{
 
 
 const logoutUserController = async (req, res, next) => {
-    const refreshToken = req.cookies?.refreshToken;
+    const refreshToken = req.cookies.refreshToken;
 
     const clearRefreshCookie = () => {
         const { maxAge, ...clearOptions } = refreshCookieOptions;
@@ -122,8 +122,12 @@ const clearRefreshCookie = (res) => {
 
     res.clearCookie("refreshToken", clearOptions);
 };
-const refreshUserController = async(req, res, next) => {
+const refreshUserController = async (req, res, next) => {
+
+    console.log("Cookies:", req.cookies);
+console.log("Cookie header:", req.headers.cookie);
     const refreshToken = req.cookies?.refreshToken;
+    console.log("Refresh token received:", Boolean(refreshToken));
 
     if (!refreshToken) {
         return res.status(401).json({
@@ -132,10 +136,11 @@ const refreshUserController = async(req, res, next) => {
         })
     }
 
-    try {
+    
         
         const result = await refreshUserService(refreshToken);
-         
+        console.log("Refresh service result:", result);
+        
         if (result.status != "rotated") {
             clearRefreshCookie(res);
 
@@ -157,25 +162,6 @@ const refreshUserController = async(req, res, next) => {
             accesToken: result.accessToken
 
         })
-
-
-
-    } catch (error) {
-           if (
-            error.name === "JsonWebTokenError" ||
-            error.name === "TokenExpiredError" ||
-            error.name === "NotBeforeError"
-        ) {
-               clearRefreshCookie(res);
-
-            return res.status(401).json({
-                success: false,
-                message: "Invalid or expired refresh session"
-            });
-        }
-
-        return next(error);
-    }
 
 }
 

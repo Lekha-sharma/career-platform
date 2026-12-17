@@ -188,7 +188,7 @@ const logoutRefreshToken = async (tokenHash) => {
                     eq(refreshTokens.familyId, existingToken.familyId)
                     , isNull(refreshTokens.revokedAt)
                 )
-            )
+            )    
             .returning();
         return {
             status: "logged-out",
