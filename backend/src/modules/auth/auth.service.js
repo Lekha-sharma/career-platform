@@ -2,10 +2,20 @@ import {   findUserByEmail,
     createUser,
     createRefreshToken,
     logoutRefreshToken,
+    rotateRefreshToken,
+
 } from "./auth.repo.js";
-import {generateAccessToken,generateRefreshToken} from "../../utils/token.js"
+import {
+    generateAccessToken
+    , generateRefreshToken
+    , verifyRefreshToken
+} from "../../utils/token.js"
+
 import bcrypt from "bcrypt"
-import { createHash, randomUUID } from "crypto";
+import {
+    createHash,
+    randomUUID
+} from "crypto";
 
 const createUserService = async (email, username, password) => {
 
@@ -46,12 +56,13 @@ const isPasswordCorrect = await bcrypt.compare(password, existingUser.passwordHa
     const accessToken = generateAccessToken(existingUser.id)
     const refreshToken = generateRefreshToken(existingUser.id)
     const familyId = randomUUID();
+
     await saveRefreshTokenService(
         existingUser.id,
         refreshToken,
                 familyId
-
     )
+
     return {
         user: {
             id: existingUser.id,
@@ -93,10 +104,54 @@ const logoutUserService = async (refreshToken) => {
     return logout;
 }
 
+
+const refreshUserService = async (refreshToken) => {
+    const decodedToken = verifyRefreshToken(refreshToken)
+    if (!Number.decodedToken.id ||
+        decodedToken.id <= 0 ||
+        typeof decodedToken.jti == "string"
+    ) {
+        return {status: "Invalid"}
+    }
+
+    const tokenHash = createHash("sha256")
+        .update(refreshToken)
+        .digest("hex")
+    
+    const newRefreshToken = generateRefreshToken(decodedToken.id)
+
+    const newTokenHash = createHash("sha256")
+        .update(newRefreshToken)
+        .digest("hex")
+    
+    const expiresAt = new Date(
+        Date.now() + 7 * 24 * 60 * 60 * 1000
+    )
+
+    const result = await rotateRefreshToken(tokenHash, {
+        newToken: newTokenHash,
+        expiresAt: expiresAt
+    })
+
+    if (result.status != "rotated")
+        
+    {
+        return result;
+    }
+    
+    const accessToken = generateAccessToken(decodedToken.id)
+
+    return {
+         status: "rotated",
+        accessToken,
+        refreshToken: newRefreshToken
+    }
+}
 export {
     createUserService,
     loginUserService,
     saveRefreshTokenService,
-    logoutUserService
+    logoutUserService,
+    refreshUserService,
 }
 

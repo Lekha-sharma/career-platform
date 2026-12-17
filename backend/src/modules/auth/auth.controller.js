@@ -1,7 +1,8 @@
 import {
     createUserService,
     loginUserService,
-    logoutUserService
+    logoutUserService,
+    refreshUserService
 } from "./auth.service.js";
 import { refreshCookieOptions } from "../../utils/cookies.js";
 import { verifyRefreshToken } from "../../utils/token.js";
@@ -116,8 +117,71 @@ const logoutUserController = async (req, res, next) => {
     }
 };
 
+const clearRefreshCookie = (res) => {
+    const { maxAge, ...clearOptions } = refreshCookieOptions;
+
+    res.clearCookie("refreshToken", clearOptions);
+};
+const refreshUserController = async(req, res, next) => {
+    const refreshToken = req.cookies?.refreshToken;
+
+    if (!refreshToken) {
+        return res.status(401).json({
+            success: false,
+            message: "No active refresh session "
+        })
+    }
+
+    try {
+        
+        const result = await refreshUserService(refreshToken);
+         
+        if (result.status != "rotated") {
+            clearRefreshCookie(res);
+
+            return res.status(401).json({
+                success: false,
+                message: "expired or reused token"
+            })
+        }
+
+        res.cookie(
+            "refreshToken"
+            ,result.refreshToken
+            ,refreshCookieOptions
+        )
+
+        res.status(200).json({
+            success: true,
+            message: "token refreshed successfully",
+            accesToken: result.accessToken
+
+        })
+
+
+
+    } catch (error) {
+           if (
+            error.name === "JsonWebTokenError" ||
+            error.name === "TokenExpiredError" ||
+            error.name === "NotBeforeError"
+        ) {
+               clearRefreshCookie(res);
+
+            return res.status(401).json({
+                success: false,
+                message: "Invalid or expired refresh session"
+            });
+        }
+
+        return next(error);
+    }
+
+}
+
 export {
     registerController,
     loginController,
-    logoutUserController
+    logoutUserController,
+    refreshUserController
 };
