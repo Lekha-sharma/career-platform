@@ -1,0 +1,1 @@
+ALTER TABLE "roadmaps" ALTER COLUMN "job_description" SET DATA TYPE varchar(10000);
