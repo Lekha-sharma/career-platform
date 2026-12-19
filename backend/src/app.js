@@ -2,6 +2,7 @@ import express from "express";
 import authRouter from "./modules/auth/auth.routes.js";
 import cookieParser from "cookie-parser";
 import { errorHandler } from "./middleware/error.middleware..js";
+import roadmapRouter from "./modules/roadmap/roadmap.routes.js";
 const app = express();
 
 app.use(express.json())
@@ -16,7 +17,7 @@ app.get("/health", (req, res) => {
  
 
 app.use("/api/v1/auth", authRouter)
-
+app.use("/api/v1/roadmaps", roadmapRouter);
 app.use(errorHandler);
 
 

@@ -35,6 +35,16 @@ const generateRefreshToken = (userId) => {
     );
 };
 
+const verifyAccessToken = (token) => {
+    return jwt.verify(
+        token,
+        process.env.JWT_ACCESS_SECRET,
+        {
+            algorithms: ["HS256"]
+        }
+    );
+};
+
 const verifyRefreshToken = (token, options = {}) => {
     return jwt.verify(
         token,
@@ -51,4 +61,5 @@ export {
     generateAccessToken
     , generateRefreshToken
     , verifyRefreshToken
+    ,verifyAccessToken
 }
